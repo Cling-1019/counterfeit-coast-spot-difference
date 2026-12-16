@@ -1,0 +1,908 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="The Counterfeit Coast: a spot-the-difference game. One of each pair of paintings is a forgery — find all 7 differences in four hand-drawn scenes before the gallery clock runs out.">
+<title>The Counterfeit Coast — Spot the Difference</title>
+<style>
+  :root{
+    --ink:#17263b; --paper:#fdf6e9; --gold:#e9a13b; --teal:#147d82;
+    --coral:#ef6461; --panel:#fffdf6; --shadow:0 18px 40px rgba(23,38,59,.22);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:Georgia,'Times New Roman',serif; color:var(--ink);
+    background:
+      radial-gradient(1100px 520px at 15% -10%, #ffe3ae 0, transparent 60%),
+      radial-gradient(900px 600px at 105% 0%, #bfe6e2 0, transparent 55%),
+      linear-gradient(160deg,#fdf6e9,#f3e8cf 55%,#e7dcc0);
+    min-height:100vh; padding:18px 22px 26px;
+  }
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;max-width:1560px;margin:0 auto}
+  h1{font-size:40px;margin:0;letter-spacing:.5px;line-height:1.02}
+  h1 .amp{color:var(--coral);font-style:italic}
+  .sub{font-style:italic;color:#5b6a7d;margin-top:6px;font-size:16px}
+  .casefile{
+    background:var(--ink);color:#f7ead2;border-radius:14px;padding:12px 18px;text-align:right;
+    box-shadow:var(--shadow);min-width:250px;
+  }
+  .casefile .big{font-size:34px;font-weight:bold;line-height:1;color:#ffd98a}
+  .casefile .lbl{font-size:12px;letter-spacing:2.5px;text-transform:uppercase;opacity:.85}
+  .hud{
+    max-width:1560px;margin:16px auto 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;
+  }
+  .chip{
+    background:var(--panel);border:2px solid #e4d5b5;border-radius:14px;padding:8px 16px;
+    display:flex;flex-direction:column;justify-content:center;min-width:118px;box-shadow:0 4px 14px rgba(23,38,59,.08);
+  }
+  .chip .k{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#8a7a58}
+  .chip .v{font-size:24px;font-weight:bold;line-height:1.15}
+  .chip.wide{flex:1;min-width:220px}
+  .timerbar{height:10px;background:#eadfc6;border-radius:99px;overflow:hidden;margin-top:5px}
+  .timerbar>i{display:block;height:100%;width:100%;border-radius:99px;
+    background:linear-gradient(90deg,var(--teal),#57b8a2);transition:width .25s linear}
+  .timerbar.low>i{background:linear-gradient(90deg,var(--coral),#f49c4a)}
+  .hearts{color:var(--coral);letter-spacing:3px}
+  .hearts .lost{color:#d8cdb2}
+  button{
+    font-family:inherit;font-size:16px;font-weight:bold;cursor:pointer;color:var(--ink);
+    background:linear-gradient(180deg,#fff8e6,#ffe9bd);border:2px solid var(--gold);
+    border-radius:14px;padding:10px 18px;box-shadow:0 4px 0 #c47f22;transition:transform .06s,box-shadow .06s;
+  }
+  button:hover{transform:translateY(-1px)}
+  button:active{transform:translateY(3px);box-shadow:0 1px 0 #c47f22}
+  button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  button.primary{background:linear-gradient(180deg,#1b97a0,#147d82);color:#fff;border-color:#0e5c60;box-shadow:0 4px 0 #0a4549}
+  .tabs{max-width:1560px;margin:0 auto 12px;display:flex;gap:8px;flex-wrap:wrap}
+  .tab{font-size:15px;padding:8px 16px;border-radius:99px;background:#fffdf6;border:2px solid #e4d5b5;box-shadow:none}
+  .tab.active{background:var(--ink);color:#ffd98a;border-color:var(--ink)}
+  .tab .stars{color:var(--gold);letter-spacing:1px}
+  .stage{
+    max-width:1560px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:20px;position:relative;
+  }
+  .frame{
+    background:var(--panel);border-radius:18px;padding:12px 12px 8px;box-shadow:var(--shadow);
+    border:3px solid #e9dcbc;position:relative;
+  }
+  .frame .tag{
+    display:flex;justify-content:space-between;align-items:center;padding:2px 6px 10px;
+    font-size:13px;letter-spacing:2.5px;text-transform:uppercase;font-weight:bold;
+  }
+  .frame .tag .seal{color:var(--teal)}
+  .frame.suspect .tag .seal{color:var(--coral)}
+  .canvas{position:relative;border-radius:12px;overflow:hidden;line-height:0;cursor:crosshair;outline:none}
+  .canvas:focus-visible{box-shadow:0 0 0 4px var(--gold)}
+  .canvas svg{width:100%;height:auto;display:block}
+  .marker{
+    position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border:4px solid #2fbf71;border-radius:50%;
+    box-shadow:0 0 0 3px rgba(255,255,255,.85), inset 0 0 0 3px rgba(255,255,255,.5);
+    pointer-events:none;animation:pop .35s cubic-bezier(.2,1.6,.4,1);
+  }
+  .marker::after{
+    content:"✓";position:absolute;right:-14px;top:-18px;width:28px;height:28px;border-radius:50%;
+    background:#2fbf71;color:#fff;font-size:18px;font-weight:bold;line-height:28px;text-align:center;
+    box-shadow:0 2px 8px rgba(0,0,0,.3);font-family:Arial,sans-serif;
+  }
+  @keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+  .wrong{
+    position:absolute;width:52px;height:52px;margin:-26px 0 0 -26px;border:4px solid var(--coral);border-radius:50%;
+    pointer-events:none;animation:shake .45s ease;
+  }
+  .wrong::before,.wrong::after{content:"";position:absolute;left:50%;top:8px;width:4px;height:32px;background:var(--coral);border-radius:2px}
+  .wrong::before{transform:translateX(-50%) rotate(45deg)}
+  .wrong::after{transform:translateX(-50%) rotate(-45deg)}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  .hintring{
+    position:absolute;width:150px;height:150px;margin:-75px 0 0 -75px;border:4px dashed var(--gold);border-radius:50%;
+    pointer-events:none;animation:pulse 1s ease infinite alternate;
+  }
+  @keyframes pulse{from{transform:scale(.82);opacity:.55}to{transform:scale(1.05);opacity:1}}
+  .crosshair{
+    position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border:3px solid var(--gold);border-radius:50%;
+    pointer-events:none;display:none;box-shadow:0 0 0 2px rgba(23,38,59,.55);
+  }
+  .crosshair::before,.crosshair::after{content:"";position:absolute;background:var(--gold)}
+  .crosshair::before{left:50%;top:-10px;width:3px;height:60px;transform:translateX(-50%)}
+  .crosshair::after{top:50%;left:-10px;height:3px;width:60px;transform:translateY(-50%)}
+  .toast{
+    max-width:1560px;margin:14px auto 0;min-height:30px;font-size:18px;font-style:italic;text-align:center;color:#43536a;
+  }
+  .toast b{color:var(--teal)}
+  .controls{max-width:1560px;margin:8px auto 0;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .keys{max-width:1560px;margin:12px auto 0;text-align:center;color:#7c6f52;font-size:14px}
+  kbd{background:#fffdf6;border:1.5px solid #d9c99e;border-bottom-width:3px;border-radius:6px;padding:1px 7px;font-family:inherit;font-weight:bold}
+  .overlay{
+    position:fixed;inset:0;background:rgba(23,38,59,.55);display:none;align-items:center;justify-content:center;z-index:20;
+    backdrop-filter:blur(3px);
+  }
+  .overlay.show{display:flex}
+  .card{
+    background:var(--paper);border:3px solid var(--gold);border-radius:22px;padding:34px 44px;text-align:center;
+    box-shadow:var(--shadow);max-width:560px;animation:pop .4s cubic-bezier(.2,1.6,.4,1);
+  }
+  .card h2{font-size:36px;margin:0 0 8px}
+  .card p{font-size:18px;color:#43536a;margin:8px 0}
+  .card .stars{font-size:44px;color:var(--gold);letter-spacing:8px}
+  .card .row{display:flex;gap:12px;justify-content:center;margin-top:20px;flex-wrap:wrap}
+  .score-pop{
+    position:absolute;font-weight:bold;font-size:22px;color:#1d9e5f;pointer-events:none;
+    text-shadow:0 2px 0 #fff;animation:floatup 1s ease forwards;font-family:Arial,sans-serif;
+  }
+  @keyframes floatup{to{transform:translateY(-46px);opacity:0}}
+  #selftest{display:none}
+  @media (max-width:900px){
+    .stage{grid-template-columns:1fr}
+    h1{font-size:30px}
+    .casefile{min-width:180px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>The Counterfeit <span class="amp">Coast</span></h1>
+    <div class="sub">One of these paintings is a forgery. Find every difference before the gallery closes.</div>
+  </div>
+  <div class="casefile">
+    <div class="lbl">Differences remaining</div>
+    <div class="big" id="remaining">7</div>
+    <div class="lbl" id="foundLbl">0 of 7 found</div>
+  </div>
+</header>
+
+<div class="hud">
+  <div class="chip wide">
+    <span class="k" id="sceneName">Scene 1 · Harbor Dawn</span>
+    <span class="v" id="clock">3:00</span>
+    <div class="timerbar" id="timerbar"><i id="timerfill"></i></div>
+  </div>
+  <div class="chip"><span class="k">Score</span><span class="v" id="score">0</span></div>
+  <div class="chip"><span class="k">Combo</span><span class="v" id="combo">×1</span></div>
+  <div class="chip"><span class="k">Mistakes left</span><span class="v hearts" id="hearts">♥♥♥♥♥</span></div>
+  <div class="chip"><span class="k">Hints</span><span class="v" id="hints">3</span></div>
+</div>
+
+<nav class="tabs" id="tabs" aria-label="Scenes"></nav>
+
+<main class="stage" id="stage">
+  <section class="frame">
+    <div class="tag"><span>Original</span><span class="seal">● Certified</span></div>
+    <div class="canvas" id="left" tabindex="0" role="application" aria-label="Original painting. Click a difference, or use arrow keys and Enter."></div>
+  </section>
+  <section class="frame suspect">
+    <div class="tag"><span>Suspect copy</span><span class="seal">● Under review</span></div>
+    <div class="canvas" id="right" tabindex="0" role="application" aria-label="Suspect copy. Click a difference, or use arrow keys and Enter."></div>
+  </section>
+</main>
+
+<div class="toast" id="toast">Click a spot that differs between the two paintings — on either side.</div>
+
+<div class="controls">
+  <button id="hintBtn">🔍 Hint <span style="opacity:.6">(H)</span></button>
+  <button id="blinkBtn">👁 Hold to blink-compare <span style="opacity:.6">(B)</span></button>
+  <button id="pauseBtn">⏸ Pause <span style="opacity:.6">(P)</span></button>
+  <button id="restartBtn">↺ Restart scene</button>
+  <button id="soundBtn">🔊 Sound on</button>
+</div>
+<div class="keys">
+  Mouse: click either painting &nbsp;·&nbsp; Keyboard: <kbd>←↑↓→</kbd> move loupe, <kbd>Enter</kbd> accuse, <kbd>Tab</kbd> switch painting,
+  <kbd>H</kbd> hint, hold <kbd>B</kbd> blink-compare, <kbd>P</kbd> pause
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="card">
+    <h2 id="ovTitle">Case closed!</h2>
+    <div class="stars" id="ovStars">★★★</div>
+    <p id="ovText"></p>
+    <div class="row">
+      <button id="ovRetry">↺ Play again</button>
+      <button id="ovNext" class="primary">Next scene →</button>
+    </div>
+  </div>
+</div>
+<div id="selftest"></div>
+
+<script>
+'use strict';
+/* ================================================================
+   The Counterfeit Coast — a spot-the-difference game.
+   Every scene is drawn from code (inline SVG, no assets, no network).
+   A scene = a list of elements. The right-hand "suspect copy" is the
+   same list with the scene's differences applied as mutations:
+   hide / extra / recolor / move / resize / flip. Difference positions
+   live in the data below, so hit-testing is exact.
+   ================================================================ */
+const W = 800, H = 560;
+
+/* deterministic pseudo-random for decoration */
+function rng(seed){ let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+
+/* ---- little drawing helpers (each returns an SVG fragment) ---- */
+const S = {
+  circle:(x,y,r,fill,extra='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${extra}/>`,
+  ellipse:(x,y,rx,ry,fill,extra='')=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" ${extra}/>`,
+  rect:(x,y,w,h,fill,r=0,extra='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" ${extra}/>`,
+  poly:(pts,fill,extra='')=>`<polygon points="${pts}" fill="${fill}" ${extra}/>`,
+  path:(d,fill,extra='')=>`<path d="${d}" fill="${fill}" ${extra}/>`,
+  line:(x1,y1,x2,y2,stroke,w=3,extra='')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" ${extra}/>`,
+  text:(x,y,str,size,fill,extra='')=>`<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" font-family="Georgia,serif" font-weight="bold" text-anchor="middle" ${extra}>${esc(str)}</text>`,
+};
+function cloud(x,y,s,fill,op=.95){
+  return `<g fill="${fill}" opacity="${op}">${S.ellipse(x,y,52*s,22*s,fill)}${S.ellipse(x-34*s,y+6*s,34*s,16*s,fill)}${S.ellipse(x+36*s,y+6*s,36*s,17*s,fill)}${S.ellipse(x+2*s,y-14*s,34*s,20*s,fill)}</g>`;
+}
+function bird(x,y,s,stroke){
+  return S.path(`M ${x-16*s} ${y} Q ${x-6*s} ${y-11*s} ${x} ${y} Q ${x+6*s} ${y-11*s} ${x+16*s} ${y}`,'none',`stroke="${stroke}" stroke-width="${3*s}" fill="none" stroke-linecap="round"`);
+}
+function tree(x,y,s,leaf,trunk='#7a4a2b'){
+  return S.rect(x-5*s,y-46*s,10*s,48*s,trunk,3*s)
+    + S.circle(x,y-78*s,34*s,leaf)+S.circle(x-26*s,y-56*s,24*s,leaf)+S.circle(x+26*s,y-56*s,24*s,leaf);
+}
+function pine(x,y,s,leaf,snow){
+  let g = S.rect(x-4*s,y-26*s,8*s,28*s,'#6b4226',2*s);
+  for(let i=0;i<3;i++){
+    const w=(52-i*13)*s, top=y-(118-i*34)*s, bot=y-(44-i*30)*s;
+    g += S.poly(`${x-w/2},${bot} ${x+w/2},${bot} ${x},${top}`,leaf);
+    if(snow) g += S.poly(`${x-w/4},${(top+bot)/2} ${x+w/4},${(top+bot)/2} ${x},${top}`,'#ffffff','opacity=".85"');
+  }
+  return g;
+}
+function house(x,y,s,wall,roof,win='#ffe9a8'){
+  return S.rect(x-42*s,y-58*s,84*s,58*s,wall,4*s)
+    + S.poly(`${x-52*s},${y-56*s} ${x+52*s},${y-56*s} ${x},${y-102*s}`,roof)
+    + S.rect(x-11*s,y-34*s,22*s,34*s,'#6b4226',3*s)
+    + S.circle(x+6*s,y-17*s,2.6*s,'#ffd98a')
+    + S.rect(x-34*s,y-46*s,17*s,17*s,win,2*s)+S.rect(x+17*s,y-46*s,17*s,17*s,win,2*s)
+    + S.line(x-25.5*s,y-46*s,x-25.5*s,y-29*s,'#8a6a45',2*s)+S.line(x+25.5*s,y-46*s,x+25.5*s,y-29*s,'#8a6a45',2*s);
+}
+function lamp(x,y,s,glow='#ffd98a'){
+  return S.line(x,y,x,y-92*s,'#2c3e55',5*s)
+    + S.circle(x,y-104*s,17*s,glow,'opacity=".35"')
+    + S.circle(x,y-104*s,10*s,glow)
+    + S.poly(`${x-13*s},${y-112*s} ${x+13*s},${y-112*s} ${x},${y-128*s}`,'#2c3e55');
+}
+function lantern(x,y,s,color){
+  return S.line(x,y-34*s,x,y-14*s,'#3a2c4a',2.5*s)
+    + S.ellipse(x,y,17*s,21*s,color)
+    + S.ellipse(x,y,17*s,21*s,'none',`stroke="rgba(0,0,0,.18)" stroke-width="${2*s}" fill="none"`)
+    + S.path(`M ${x-10*s} ${y-18*s} Q ${x} ${y} ${x-10*s} ${y+18*s}`,'none',`stroke="rgba(0,0,0,.15)" stroke-width="${2*s}" fill="none"`)
+    + S.path(`M ${x+10*s} ${y-18*s} Q ${x} ${y} ${x+10*s} ${y+18*s}`,'none',`stroke="rgba(0,0,0,.15)" stroke-width="${2*s}" fill="none"`)
+    + S.rect(x-7*s,y-24*s,14*s,6*s,'#8a5a2b',2*s)+S.rect(x-7*s,y+18*s,14*s,6*s,'#8a5a2b',2*s)
+    + S.line(x,y+24*s,x,y+38*s,'#e9a13b',3*s);
+}
+function boat(x,y,s,hull,sail){
+  return S.path(`M ${x-52*s} ${y} L ${x+52*s} ${y} L ${x+36*s} ${y+24*s} L ${x-36*s} ${y+24*s} Z`,hull)
+    + S.line(x,y,x,y-86*s,'#6b4226',5*s)
+    + S.poly(`${x+5*s},${y-84*s} ${x+5*s},${y-8*s} ${x+44*s},${y-8*s}`,sail)
+    + S.poly(`${x-5*s},${y-76*s} ${x-5*s},${y-8*s} ${x-36*s},${y-8*s}`,sail,'opacity=".82"')
+    + S.poly(`${x},${y-86*s} ${x+22*s},${y-79*s} ${x},${y-72*s}`,'#ef6461');
+}
+function fish(x,y,s,color,flip=false){
+  const d = flip?-1:1;
+  return `<g transform="translate(${x} ${y}) scale(${d*s} ${s})">`
+    + S.ellipse(0,0,30,15,color)
+    + S.poly('-26,0 -46,-16 -46,16',color)
+    + S.poly('-4,-13 8,-24 14,-11',color,'opacity=".75"')
+    + S.circle(16,-4,4,'#fff')+S.circle(17,-4,2,'#17263b')
+    + S.path('M 2 -13 Q 10 0 2 13','none','stroke="rgba(255,255,255,.55)" stroke-width="3" fill="none"')
+    + `</g>`;
+}
+function star(x,y,s,fill,op=1){
+  return S.path(`M ${x} ${y-9*s} L ${x+2.6*s} ${y-2.6*s} L ${x+9*s} ${y} L ${x+2.6*s} ${y+2.6*s} L ${x} ${y+9*s} L ${x-2.6*s} ${y+2.6*s} L ${x-9*s} ${y} L ${x-2.6*s} ${y-2.6*s} Z`,fill,`opacity="${op}"`);
+}
+function flower(x,y,s,petal,center='#ffd98a'){
+  let g=S.line(x,y,x,y-20*s,'#3e8e5a',3*s);
+  for(let i=0;i<5;i++){const a=i/5*Math.PI*2-Math.PI/2;g+=S.circle(x+Math.cos(a)*9*s,y-26*s+Math.sin(a)*9*s,7.5*s,petal);}
+  return g+S.circle(x,y-26*s,5.5*s,center);
+}
+/* ---------------- scenes ---------------- */
+const el = (id, svg, only) => ({id, svg, only});
+function waves(y0, rows, color, seed, op=.5){
+  const r = rng(seed); let g='';
+  for(let i=0;i<rows;i++){ const y=y0+i*26;
+    for(let x=20+r()*50; x<W-40; x+=90+r()*70)
+      g += S.path(`M ${x} ${y} q 14 -9 28 0 q 14 9 28 0`,'none',
+        `stroke="${color}" stroke-width="3.5" fill="none" stroke-linecap="round" opacity="${op}"`);
+  }
+  return g;
+}
+function stars(n, seed, ymax=300, color='#fff6d8'){
+  const r=rng(seed); let g='';
+  for(let i=0;i<n;i++) g+=star(20+r()*(W-40), 16+r()*ymax, .5+r()*.9, color, .45+r()*.55);
+  return g;
+}
+
+function sceneHarbor(){
+  const bg = `<defs><linearGradient id="sky1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8fd0dd"/><stop offset=".55" stop-color="#f7d9a8"/><stop offset="1" stop-color="#f9c784"/>
+    </linearGradient><linearGradient id="sea1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d9db5"/><stop offset="1" stop-color="#17617e"/>
+    </linearGradient></defs>`
+    + S.rect(0,0,W,360,'url(#sky1)')
+    + S.poly('0,360 150,268 300,360','#7fa8a0','opacity=".55"')
+    + S.poly('470,360 640,252 800,360','#6d9a92','opacity=".5"')
+    + S.rect(0,356,W,H-356,'url(#sea1)')
+    + waves(392,6,'#cfeef2',11,.45)
+    + S.ellipse(628,404,86,10,'#ffd98a','opacity=".5"')
+    + S.rect(0,492,W,68,'#8a6242') + S.rect(0,492,W,10,'#a67c52')
+    + [60,210,360,510,660].map(x=>S.line(x,502,x,560,'#75502f',5)).join('');
+  const els = [
+    el('sun', S.circle(628,150,74,'#ffd98a','opacity=".45"')+S.circle(628,150,46,'var(--e-sun,#ffb84d)')),
+    el('cloudA', cloud(150,92,1.05,'#ffffff')),
+    el('cloudB', cloud(408,66,.8,'#fff4e0')),
+    el('cloudC', cloud(720,74,.62,'#ffffff',.9)),
+    el('birds', bird(268,140,1,'#33506b')+bird(322,118,.75,'#33506b')+bird(222,112,.6,'#33506b')),
+    el('lighthouse',
+      S.poly('96,492 116,300 152,300 172,492','#f6efe0')
+      + S.poly('104,420 164,420 168,462 100,462','var(--e-lhstripe,#ef6461)')
+      + S.poly('110,348 158,348 161,384 107,384','var(--e-lhstripe,#ef6461)')
+      + S.rect(112,272,44,30,'#2c3e55',4)+S.circle(134,287,10,'#ffe9a8')
+      + S.poly('104,272 164,272 134,238','#2c3e55')
+      + S.rect(124,452,20,40,'#6b4226',8)),
+    el('houseA', house(268,492,1,'#fdf3da','var(--e-roofA,#c65d3b)')),
+    el('houseB', house(392,492,.88,'#e8f2ee','#147d82')),
+    el('houseC', house(492,492,.78,'#fde8e0','#8a5aa0')),
+    el('treeA', tree(588,492,1,'#3e8e5a')),
+    el('treeB', tree(210,492,.8,'#57a773')),
+    el('lampA', lamp(660,492,1)),
+    el('bigboat', boat(330,428,1.15,'#8a4a2b','var(--e-sail,#fff8e6)')),
+    el('buoy', S.poly('700,448 724,448 712,414','var(--e-buoy,#ef6461)')+S.rect(704,432,16,7,'#fff')+S.ellipse(712,452,22,5,'#0f4a63','opacity=".5"')),
+    el('cat', `<g transform="translate(742 492)"><ellipse cx="0" cy="-12" rx="20" ry="13" fill="#2c3e55"/><circle cx="-16" cy="-26" r="11" fill="#2c3e55"/><polygon points="-25,-34 -21,-46 -14,-35" fill="#2c3e55"/><polygon points="-12,-35 -6,-45 -3,-33" fill="#2c3e55"/><path d="M 18 -14 Q 36 -30 30 -48" stroke="#2c3e55" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="-19" cy="-27" r="2" fill="#ffd98a"/></g>`, 'right'),
+    el('crates', S.rect(36,452,40,40,'#b07a45',3)+S.rect(80,462,32,30,'#96653a',3)+S.line(36,472,76,472,'#7d5327',3)),
+    el('sign', S.rect(584,506,88,32,'#fdf3da',6)+S.text(628,528,'HARBOR',16,'#8a4a2b')),
+    el('smallboat', boat(548,440,.72,'#147d82','#ffe9a8')),
+    el('gull', bird(120,180,1.15,'#ffffff')),
+    el('flowers', flower(300,540,1,'#ef6461')+flower(336,546,.85,'#f49c4a')+flower(452,542,.9,'#c77dbb')+flower(700,544,.85,'#ef6461')),
+  ];
+  const diffs = [
+    {id:'sail', el:'bigboat', type:'recolor', value:'#ef6461', x:356, y:382, r:52, label:'the big boat’s sail changed colour'},
+    {id:'cloud', el:'cloudB', type:'hide', x:408, y:66, r:52, label:'a cloud vanished'},
+    {id:'lh', el:'lighthouse', type:'recolor', value:'#147d82', x:134, y:400, r:50, label:'the lighthouse stripes changed colour'},
+    {id:'cat', el:'cat', type:'extra', x:742, y:466, r:44, label:'a cat snuck into the copy'},
+    {id:'buoy', el:'buoy', type:'resize', k:1.55, x:712, y:434, r:44, label:'the buoy grew'},
+    {id:'smallboat', el:'smallboat', type:'move', dx:92, dy:-20, x:640, y:404, altX:548, altY:424, r:52, label:'the little boat drifted away'},
+    {id:'roof', el:'houseA', type:'recolor', value:'#147d82', x:268, y:420, r:50, label:'a cottage roof changed colour'},
+  ];
+  return {name:'Harbor Dawn', time:180, bg, els, diffs,
+    intro:'Dawn over the harbor. The forger was careless with boats, roofs — and one cat.'};
+}
+
+function sceneMarket(){
+  const r = rng(42);
+  let bunting='';
+  const cols=['#ef6461','#f49c4a','#ffd98a','#57b8a2','#c77dbb'];
+  for(let row=0;row<2;row++){
+    const y0=58+row*64;
+    bunting+=S.path(`M -10 ${y0} Q 400 ${y0+86} 810 ${y0-6}`,'none','stroke="#4a3a5e" stroke-width="3" fill="none"');
+    for(let i=0;i<13;i++){const t=i/12, x=-10+t*820, y=y0+ (Math.sin(t*Math.PI)*52) + (row?2:-2);
+      bunting+=S.poly(`${x-13},${y} ${x+13},${y} ${x},${y+30}`,cols[(i+row*2)%5],'opacity=".95"');}
+  }
+  const bg = `<defs><linearGradient id="sky2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d2447"/><stop offset=".6" stop-color="#3a2c5e"/><stop offset="1" stop-color="#6b3a63"/>
+    </linearGradient></defs>`
+    + S.rect(0,0,W,H,'url(#sky2)') + stars(70,7,300)
+    + S.rect(0,470,W,90,'#2a2140') + S.rect(0,470,W,8,'#45335f')
+    + [90,250,410,570,720].map(x=>S.ellipse(x,522,64,9,'#3a2c52')).join('')
+    + bunting;
+  const stall=(x,awning,goods)=>{
+    let g=S.rect(x-86,360,172,112,'#5e4030',6)+S.rect(x-86,360,172,16,'#7a563e',6);
+    for(let i=0;i<6;i++) g+=S.poly(`${x-98+i*33},330 ${x-65+i*33},330 ${x-72+i*33},362 ${x-105+i*33},362`, i%2? '#fdf3da':awning);
+    g+=S.rect(x-100,318,200,14,'#4a3226',6)+goods;
+    return g;
+  };
+  const jars=(x,cols2)=>cols2.map((c,i)=>S.rect(x+i*34,404,26,40,c,7)+S.rect(x+i*34,396,26,10,'#8a5a2b',4)).join('');
+  const els=[
+    el('moon', S.circle(706,84,36,'#fdf3da')+S.circle(690,72,30,'#232a52')),
+    el('lanternA', lantern(120,196,1.15,'var(--e-lantA,#ef6461)')),
+    el('lanternB', lantern(268,168,.95,'#f49c4a')),
+    el('lanternC', lantern(416,196,1.15,'#ffd98a')),
+    el('lanternD', lantern(564,168,.95,'#57b8a2')),
+    el('lanternE', lantern(688,214,1.05,'#c77dbb')),
+    el('stallA', stall(150,'var(--e-awning,#ef6461)', jars(92,['#e9a13b','#c65d3b','#57b8a2','#ffd98a']))),
+    el('stallB', stall(400,'#147d82',
+      [0,1,2].map(i=>S.ellipse(348+i*52,428,24,15,'#e8dcc0')+S.ellipse(348+i*52,404,21,13,'#f2e8d2')+S.ellipse(348+i*52,382,18,11,'#fdf6e9')).join(''))),
+    el('stallC', stall(650,'#8a5aa0', jars(592,['#c77dbb','#ef6461','#f49c4a','#57b8a2']))),
+    el('sign', S.rect(308,238,184,44,'#fdf3da',8)+S.text(400,267,'NIGHT MARKET',18,'#6b3a63')),
+    el('cat', `<g transform="translate(262 470)"><ellipse cx="0" cy="-11" rx="19" ry="12" fill="#f49c4a"/><circle cx="15" cy="-24" r="10.5" fill="#f49c4a"/><polygon points="7,-32 11,-44 17,-33" fill="#f49c4a"/><polygon points="18,-33 24,-43 26,-31" fill="#f49c4a"/><path d="M -17 -13 Q -34 -26 -29 -44" stroke="#f49c4a" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="18" cy="-25" r="2" fill="#2c3e55"/></g>`),
+    el('balloon', S.ellipse(96,300,26,32,'#57b8a2')+S.poly('90,330 102,330 96,342','#3a8a7c')+S.path('M 96 342 Q 86 366 96 388','none','stroke="#d8cdb2" stroke-width="2.5" fill="none"'), 'right'),
+    el('crates', S.rect(712,424,46,46,'#7a563e',4)+S.rect(722,388,38,38,'#8f6a4a',4)+S.circle(741,407,12,'#ef6461')+S.circle(728,414,10,'#f49c4a')),
+    el('lampA', lamp(306,470,.95)),
+    el('lampB', lamp(506,470,.95)),
+    el('steam', [368,400,432].map(x=>S.path(`M ${x} 356 q -8 -16 0 -30 q 8 -14 0 -28`,'none','stroke="#ffffff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".65"')).join('')),
+    el('dog', `<g transform="translate(560 470)"><ellipse cx="0" cy="-16" rx="26" ry="15" fill="#e8dcc0"/><circle cx="26" cy="-30" r="13" fill="#e8dcc0"/><ellipse cx="20" cy="-40" rx="6" ry="12" fill="#b07a45"/><circle cx="30" cy="-32" r="2.4" fill="#2c3e55"/><ellipse cx="38" cy="-26" rx="6" ry="4.5" fill="#f2e8d2"/><path d="M -24 -20 Q -40 -34 -34 -48" stroke="#e8dcc0" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="-18" y="-14" width="8" height="14" rx="3" fill="#e8dcc0"/><rect x="12" y="-14" width="8" height="14" rx="3" fill="#e8dcc0"/></g>`),
+  ];
+  const diffs=[
+    {id:'lant', el:'lanternA', type:'recolor', value:'#57b8a2', x:120, y:196, r:46, label:'a lantern changed colour'},
+    {id:'awning', el:'stallA', type:'recolor', value:'#147d82', x:150, y:342, r:56, label:'a stall awning changed colour'},
+    {id:'moon', el:'moon', type:'resize', k:1.4, x:706, y:84, r:52, label:'the moon swelled'},
+    {id:'balloon', el:'balloon', type:'extra', x:96, y:300, r:46, label:'a balloon appeared in the copy'},
+    {id:'cat', el:'cat', type:'move', dx:150, dy:0, x:412, y:446, altX:262, altY:446, r:48, label:'the market cat wandered off'},
+    {id:'lanternE', el:'lanternE', type:'hide', x:688, y:214, r:46, label:'a lantern went missing'},
+    {id:'sign', el:'sign', type:'move', dx:0, dy:34, x:400, y:294, altX:400, altY:260, r:56, label:'the market sign slipped down'},
+  ];
+  return {name:'Night Market', time:165, bg, els, diffs,
+    intro:'Lanterns, steam and one very suspicious cat. Seven forgeries hide in the glow.'};
+}
+function sceneAlpine(){
+  const r=rng(99); let snow='';
+  for(let i=0;i<90;i++) snow+=S.circle(10+r()*780,10+r()*480,1.6+r()*2.4,'#ffffff',`opacity="${.35+r()*.6}"`);
+  const bg=`<defs><linearGradient id="sky3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fb6d9"/><stop offset=".6" stop-color="#cfe7f2"/><stop offset="1" stop-color="#fdf0dd"/>
+    </linearGradient></defs>`
+    +S.rect(0,0,W,H,'url(#sky3)')
+    +S.poly('-40,430 190,150 420,430','#8fb4c9')+S.poly('120,238 190,150 262,238 224,214 190,240 156,212','#ffffff')
+    +S.poly('330,430 560,120 800,430','#7ea8c4')+S.poly('478,214 560,120 646,214 600,186 560,216 520,184','#ffffff')
+    +S.path('M 0 430 Q 200 386 420 424 T 800 416 L 800 560 L 0 560 Z','#f4f9fc')
+    +S.path('M 0 486 Q 260 448 520 482 T 800 478 L 800 560 L 0 560 Z','#e6f0f7')
+    +snow;
+  const cabin=(x,y,s,wall,roof,winVar)=>{
+    let g=S.rect(x-52*s,y-64*s,104*s,64*s,wall,5*s)
+      +S.poly(`${x-64*s},${y-60*s} ${x+64*s},${y-60*s} ${x},${y-116*s}`,roof)
+      +S.poly(`${x-64*s},${y-60*s} ${x+64*s},${y-60*s} ${x+44*s},${y-78*s} ${x-44*s},${y-78*s}`,'#ffffff','opacity=".9"')
+      +S.rect(x+26*s,y-108*s,16*s,34*s,'#8a6242',3*s)
+      +S.rect(x-13*s,y-40*s,26*s,40*s,'#5e4030',4*s)
+      +S.rect(x-42*s,y-50*s,19*s,19*s,winVar,3*s)+S.rect(x+23*s,y-50*s,19*s,19*s,winVar,3*s);
+    return g;
+  };
+  const els=[
+    el('sun', S.circle(96,86,40,'#ffd98a','opacity=".5"')+S.circle(96,86,27,'#ffb84d')),
+    el('cloudA', cloud(300,74,.85,'#ffffff')),
+    el('cloudB', cloud(640,60,.7,'#ffffff',.92)),
+    el('cable', S.line(60,300,740,196,'#33506b',3.5)),
+    el('gondola',
+      S.line(430,246,430,272,'#33506b',5)
+      +S.rect(392,272,76,58,'var(--e-gondola,#ef6461)',12)
+      +S.rect(402,282,24,26,'#cfe7f2',5)+S.rect(434,282,24,26,'#cfe7f2',5)
+      +S.rect(392,272,76,12,'#2c3e55',6)),
+    el('cabinA', cabin(180,486,1.05,'#a9714b','#7a4a2b','var(--e-winA,#ffe9a8)')),
+    el('cabinB', cabin(452,500,.92,'#8f6248','#5e4030','#ffe9a8')),
+    el('cabinC', cabin(668,488,.8,'#b98a5e','#8a5a3a','#ffe9a8')),
+    el('smoke', [0,1,2].map(i=>S.circle(222+i*13,352-i*24,10+i*4,'#ffffff','opacity=".75"')).join('')),
+    el('pineA', pine(64,500,1.25,'#2e6b4f',true)),
+    el('pineB', pine(318,512,1.05,'#35795a',true)),
+    el('pineC', pine(560,516,1.15,'#2e6b4f',true)),
+    el('pineD', pine(756,506,.95,'#35795a',true)),
+    el('snowman',
+      S.circle(352,478,30,'#ffffff')+S.circle(352,430,21,'#ffffff')
+      +S.circle(345,426,2.6,'#2c3e55')+S.circle(359,426,2.6,'#2c3e55')
+      +S.poly('352,430 376,435 352,439','#f49c4a')
+      +S.rect(330,446,44,11,'var(--e-scarf,#ef6461)',5)+S.rect(362,454,11,26,'var(--e-scarf,#ef6461)',5)
+      +S.line(326,466,296,444,'#7a4a2b',5)+S.line(378,466,408,448,'#7a4a2b',5)
+      +S.circle(352,462,3,'#2c3e55')+S.circle(352,478,3,'#2c3e55')),
+    el('hat', S.rect(326,398,52,9,'#2c3e55',4)+S.rect(336,368,32,32,'#2c3e55',5)+S.rect(336,388,32,9,'#ef6461'), 'right'),
+    el('sled', `<g transform="translate(596 528)"><rect x="-42" y="-16" width="84" height="9" rx="4" fill="#c65d3b"/><path d="M -48 0 L 44 0 Q 58 0 56 -14" stroke="#8a4a2b" stroke-width="5" fill="none" stroke-linecap="round"/><rect x="-30" y="-30" width="34" height="15" rx="5" fill="#147d82"/><circle cx="22" cy="-28" r="11" fill="#f2c79b"/><path d="M 10 -34 Q 22 -48 34 -34 L 34 -28 L 10 -28 Z" fill="#ef6461"/></g>`),
+    el('flag', S.line(560,120,560,74,'#33506b',4)+S.poly('560,74 596,84 560,96','var(--e-flag,#ef6461)')),
+    el('birds', bird(508,96,.85,'#33506b')+bird(552,76,.65,'#33506b')),
+    el('lampA', lamp(262,522,.85,'#ffe9a8')),
+  ];
+  const diffs=[
+    {id:'gondola', el:'gondola', type:'recolor', value:'#147d82', x:430, y:300, r:52, label:'the cable car changed colour'},
+    {id:'win', el:'cabinA', type:'recolor', value:'#33506b', x:180, y:438, r:54, label:'a cabin’s windows went dark'},
+    {id:'hat', el:'hat', type:'extra', x:352, y:386, r:44, label:'the snowman gained a top hat'},
+    {id:'scarf', el:'snowman', type:'recolor', value:'#57b8a2', x:352, y:452, r:44, label:'the snowman’s scarf changed colour'},
+    {id:'pine', el:'pineC', type:'hide', x:560, y:452, r:54, label:'a pine tree vanished'},
+    {id:'flag', el:'flag', type:'recolor', value:'#f49c4a', x:576, y:84, r:42, label:'the summit flag changed colour'},
+    {id:'sled', el:'sled', type:'move', dx:-120, dy:6, x:476, y:512, altX:596, altY:506, r:54, label:'the sled slid away'},
+  ];
+  return {name:'Alpine Village', time:150, bg, els, diffs,
+    intro:'Snow, cabins and a cable car. Somewhere in the white, seven details are wrong.'};
+}
+
+function sceneReef(){
+  const r=rng(1234); let bubbles='',weed='';
+  for(let i=0;i<46;i++) bubbles+=S.circle(16+r()*768,30+r()*440,2+r()*5,'none',`stroke="#cfeef2" stroke-width="1.8" fill="rgba(255,255,255,.12)" opacity="${.4+r()*.6}"`);
+  for(let i=0;i<14;i++){const x=26+i*56+r()*22,h=56+r()*84;
+    weed+=S.path(`M ${x} 560 Q ${x-14} ${560-h*.55} ${x+4} ${560-h}`,'none',`stroke="${i%2?'#2e9e7b':'#3cb98f'}" stroke-width="9" fill="none" stroke-linecap="round" opacity=".85"`);}
+  const bg=`<defs><linearGradient id="sea4" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a9db8"/><stop offset=".55" stop-color="#14708c"/><stop offset="1" stop-color="#0b4663"/>
+    </linearGradient></defs>`
+    +S.rect(0,0,W,H,'url(#sea4)')
+    +[120,300,500,680].map(x=>S.poly(`${x},0 ${x+56},0 ${x+150},560 ${x+30},560`,'#ffffff','opacity=".07"')).join('')
+    +S.path('M 0 512 Q 200 478 420 506 T 800 500 L 800 560 L 0 560 Z','#e8d9ae')
+    +bubbles+weed;
+  const coral=(x,y,s,color)=>{
+    let g='';
+    [[0,0,64],[-30,10,44],[30,8,50],[-14,16,36],[16,18,34]].forEach(([dx,dy,h])=>{
+      g+=S.path(`M ${x+dx*s} ${y} Q ${x+(dx-8)*s} ${y-h*s*.6} ${x+dx*s} ${y-h*s}`,'none',
+        `stroke="${color}" stroke-width="${13*s}" fill="none" stroke-linecap="round"`);
+      g+=S.circle(x+dx*s,y-h*s,8*s,color);
+    });
+    return g;
+  };
+  const els=[
+    el('turtle',
+      `<g transform="translate(238 218)"><ellipse cx="0" cy="0" rx="74" ry="46" fill="var(--e-shell,#3e8e5a)"/>`
+      +`<ellipse cx="0" cy="-4" rx="52" ry="32" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="4"/>`
+      +`<path d="M -52 -4 L 52 -4 M -26 -30 L -26 24 M 26 -30 L 26 24" stroke="rgba(255,255,255,.35)" stroke-width="4"/>`
+      +`<circle cx="88" cy="-8" r="19" fill="#57a773"/><circle cx="94" cy="-13" r="3.4" fill="#17263b"/>`
+      +`<ellipse cx="-52" cy="42" rx="26" ry="12" fill="#57a773" transform="rotate(28 -52 42)"/>`
+      +`<ellipse cx="48" cy="44" rx="26" ry="12" fill="#57a773" transform="rotate(-24 48 44)"/></g>`),
+    el('fishA', fish(520,150,1.1,'#f49c4a')),
+    el('fishB', fish(612,214,.9,'#ef6461')),
+    el('fishC', fish(452,262,.8,'#ffd98a',true)),
+    el('fishD', fish(150,120,.85,'#c77dbb')),
+    el('fishExtra', fish(672,120,1,'#57b8a2'), 'right'),
+    el('jelly',
+      S.path('M 648 330 Q 648 282 690 282 Q 732 282 732 330 Q 711 316 690 330 Q 669 316 648 330 Z','var(--e-jelly,#c77dbb)','opacity=".92"')
+      +[662,682,700,718].map(x=>S.path(`M ${x} 330 q -8 26 0 48 q 8 20 0 40`,'none','stroke="#e3b8e8" stroke-width="5" fill="none" stroke-linecap="round" opacity=".85"')).join('')
+      +S.circle(678,308,4,'#fff','opacity=".8"')+S.circle(700,300,3,'#fff','opacity=".8"')),
+    el('coralA', coral(120,528,1.15,'#ef6461')),
+    el('coralB', coral(690,532,1,'#f49c4a')),
+    el('coralC', coral(408,540,.8,'#c77dbb')),
+    el('chest',
+      S.rect(520,452,118,62,'#8a5a2b',8)+S.path('M 520 458 Q 579 402 638 458 Z','#a9714b')
+      +S.rect(520,452,118,12,'#6b4226')+S.rect(568,446,22,34,'#ffd98a',5)+S.circle(579,462,5,'#8a5a2b')
+      +S.circle(548,440,9,'#ffd98a')+S.circle(574,430,10,'#ffe9a8')+S.circle(602,438,9,'#ffd98a')),
+    el('gem', S.poly('579,384 600,408 579,440 558,408','#57e6c9')+S.poly('579,384 600,408 558,408','#a8f4e4'), 'right'),
+    el('starfish', `<g transform="translate(300 516)"><path d="M 0 -34 L 10 -10 L 36 -12 L 16 5 L 22 30 L 0 16 L -22 30 L -16 5 L -36 -12 L -10 -10 Z" fill="var(--e-star,#f49c4a)"/><circle cx="0" cy="0" r="4" fill="#fff" opacity=".7"/><circle cx="-12" cy="8" r="3" fill="#fff" opacity=".7"/><circle cx="13" cy="7" r="3" fill="#fff" opacity=".7"/></g>`),
+    el('shell', S.path('M 176 528 Q 176 492 208 492 Q 240 492 240 528 Z','#f6c9d4')+S.path('M 192 528 Q 196 506 208 494 M 224 528 Q 220 506 208 494','none','stroke="#e39bb2" stroke-width="3.5" fill="none"')),
+    el('bubblesBig', S.circle(352,150,13,'none','stroke="#eafcff" stroke-width="3" fill="rgba(255,255,255,.16)"')
+      +S.circle(382,112,9,'none','stroke="#eafcff" stroke-width="3" fill="rgba(255,255,255,.16)"')
+      +S.circle(330,104,7,'none','stroke="#eafcff" stroke-width="3" fill="rgba(255,255,255,.16)"')),
+    el('anchor', `<g transform="translate(84 420)" stroke="#33506b" stroke-width="9" fill="none" stroke-linecap="round"><line x1="0" y1="-52" x2="0" y2="44"/><line x1="-30" y1="-30" x2="30" y2="-30"/><path d="M -44 8 Q -40 48 0 50 Q 40 48 44 8"/><polyline points="-44,8 -56,-10 -28,-6" fill="#33506b" stroke="none"/><polyline points="44,8 56,-10 28,-6" fill="#33506b" stroke="none"/></g><circle cx="84" cy="356" r="13" fill="none" stroke="#33506b" stroke-width="7"/>`),
+    el('crab', `<g transform="translate(452 522)"><ellipse cx="0" cy="0" rx="26" ry="16" fill="#ef6461"/><circle cx="-34" cy="-18" r="13" fill="#ef6461"/><circle cx="34" cy="-18" r="13" fill="#ef6461"/><circle cx="-9" cy="-16" r="3.4" fill="#17263b"/><circle cx="9" cy="-16" r="3.4" fill="#17263b"/><path d="M -24 8 L -44 20 M 24 8 L 44 20" stroke="#ef6461" stroke-width="6" stroke-linecap="round"/></g>`),
+  ];
+  const diffs=[
+    {id:'shell', el:'turtle', type:'recolor', value:'#8a5aa0', x:238, y:218, r:62, label:'the turtle’s shell changed colour'},
+    {id:'fish', el:'fishExtra', type:'extra', x:672, y:120, r:48, label:'an extra fish swam into the copy'},
+    {id:'jelly', el:'jelly', type:'move', dx:-110, dy:-34, x:580, y:330, altX:690, altY:364, r:56, label:'the jellyfish drifted away'},
+    {id:'gem', el:'gem', type:'extra', x:579, y:410, r:44, label:'a gem appeared above the treasure'},
+    {id:'star', el:'starfish', type:'recolor', value:'#57b8a2', x:300, y:516, r:46, label:'the starfish changed colour'},
+    {id:'bubbles', el:'bubblesBig', type:'hide', x:356, y:124, r:48, label:'the big bubbles vanished'},
+    {id:'coral', el:'coralB', type:'resize', k:1.45, x:690, y:496, r:56, label:'the orange coral grew'},
+  ];
+  return {name:'Coral Reef', time:135, bg, els, diffs,
+    intro:'Under the counterfeit coast: one turtle, one treasure, seven quiet lies.'};
+}
+
+const SCENES = [sceneHarbor, sceneMarket, sceneAlpine, sceneReef];
+/* ---------------- rendering ---------------- */
+function renderScene(scene, side){
+  const byId = {};
+  scene.diffs.forEach(d => byId[d.el] = d);
+  let body = scene.bg;
+  for(const e of scene.els){
+    if(e.only && e.only !== side) continue;
+    const d = byId[e.id];
+    let attrs = '', style = '';
+    if(side === 'right' && d){
+      if(d.type === 'hide') continue;
+      if(d.type === 'recolor') style = `--e-${cssVarName(e, d)}:${d.value}`;
+      if(d.type === 'move') attrs = `transform="translate(${d.dx} ${d.dy})"`;
+      if(d.type === 'resize') attrs = `transform="translate(${d.x} ${d.y}) scale(${d.k}) translate(${-d.x} ${-d.y})"`;
+      if(d.type === 'flip') attrs = `transform="translate(${d.x} 0) scale(-1 1) translate(${-d.x} 0)"`;
+    }
+    body += `<g data-eid="${e.id}" ${attrs} ${style?`style="${style}"`:''}>${e.svg}</g>`;
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(scene.name)} painting">${body}</svg>`;
+}
+/* recolor diffs name their CSS variable after the element's var() in its art */
+function cssVarName(e, d){
+  const m = e.svg.match(/var\(--e-([a-zA-Z]+),/);
+  return m ? m[1] : e.id;
+}
+
+/* ---------------- state ---------------- */
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const SHOT = params.get('shot');
+const state = {
+  sceneIdx: 0, scene: null, found: new Set(), mistakes: 0, hints: 3,
+  score: 0, sceneScore: 0, combo: 1, streak: 0, timeLeft: 0,
+  playing: false, paused: false, over: false, sound: true,
+  stars: [0,0,0,0], blinkTimer: null, blinkOn: false,
+  cross: {left:{x:W/2,y:H/2}, right:{x:W/2,y:H/2}},
+};
+try{ const s = JSON.parse(localStorage.getItem('counterfeit-coast-stars')||'null');
+  if(Array.isArray(s) && s.length===4) state.stars = s; }catch(e){}
+
+let audioCtx = null;
+function beep(freq, dur=.12, type='sine', gain=.08, when=0){
+  if(!state.sound) return;
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    const t = audioCtx.currentTime + when;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.0001, t+dur);
+    o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t+dur);
+  }catch(e){}
+}
+const sndGood = () => { beep(880,.12,'sine',.09); beep(1318,.18,'sine',.09,.09); };
+const sndBad  = () => beep(180,.22,'sawtooth',.05);
+const sndWin  = () => [523,659,784,1046].forEach((f,i)=>beep(f,.22,'sine',.09,i*.13));
+
+function toast(html){ $('toast').innerHTML = html; }
+function fmtTime(s){ s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+
+function buildTabs(){
+  $('tabs').innerHTML = SCENES.map((fn,i)=>{
+    const sc = fn();
+    const st = state.stars[i] ? '★'.repeat(state.stars[i]) : '';
+    return `<button class="tab ${i===state.sceneIdx?'active':''}" data-scene="${i}">${i+1}. ${esc(sc.name)} <span class="stars">${st}</span></button>`;
+  }).join('');
+  document.querySelectorAll('.tab').forEach(b =>
+    b.addEventListener('click', () => startScene(Number(b.dataset.scene), true)));
+}
+
+function startScene(idx, resetScore){
+  state.sceneIdx = idx;
+  state.scene = SCENES[idx]();
+  state.found = new Set(); state.mistakes = 0; state.hints = 3;
+  state.combo = 1; state.streak = 0; state.sceneScore = 0;
+  if(resetScore){ state.score = 0; }
+  state.timeLeft = state.scene.time;
+  state.playing = true; state.paused = false; state.over = false;
+  $('overlay').classList.remove('show');
+  $('pauseBtn').textContent = '⏸ Pause (P)';
+  for(const side of ['left','right']){
+    $(side).innerHTML = `<div class="art">${renderScene(state.scene, side)}</div>`
+      + `<div class="marks"></div><div class="crosshair"></div>`;
+  }
+  $('sceneName').textContent = `Scene ${idx+1} · ${state.scene.name}`;
+  toast(state.scene.intro);
+  buildTabs(); updateHud();
+}
+
+function updateHud(){
+  const total = state.scene.diffs.length, found = state.found.size;
+  $('remaining').textContent = total - found;
+  $('foundLbl').textContent = `${found} of ${total} found`;
+  $('score').textContent = state.score;
+  $('combo').textContent = '×' + state.combo;
+  $('hints').textContent = state.hints;
+  $('hintBtn').disabled = state.hints <= 0 || state.over;
+  const left = 5 - state.mistakes;
+  $('hearts').innerHTML = '♥'.repeat(Math.max(0,left))
+    + `<span class="lost">${'♥'.repeat(Math.min(5,state.mistakes))}</span>`;
+  $('clock').textContent = fmtTime(state.timeLeft);
+  const pct = Math.max(0, Math.min(100, state.timeLeft / state.scene.time * 100));
+  $('timerfill').style.width = pct + '%';
+  $('timerbar').classList.toggle('low', state.timeLeft <= 30);
+}
+
+function addMark(side, x, y, cls){
+  const m = document.createElement('div');
+  m.className = cls;
+  m.style.left = (x / W * 100) + '%';
+  m.style.top = (y / H * 100) + '%';
+  $(side).querySelector('.marks').appendChild(m);
+  return m;
+}
+
+function guess(x, y, side){
+  if(!state.playing || state.paused || state.over) return false;
+  const d = state.scene.diffs.find(d => !state.found.has(d.id) &&
+    (Math.hypot(x-d.x, y-d.y) <= d.r ||
+     (d.altX !== undefined && Math.hypot(x-d.altX, y-d.altY) <= d.r)));
+  if(d){
+    state.found.add(d.id);
+    state.streak++;
+    state.combo = Math.min(5, 1 + Math.floor(state.streak / 2));
+    const pts = 100 * state.combo + Math.round(state.timeLeft / 6);
+    state.score += pts; state.sceneScore += pts;
+    for(const s of ['left','right']){
+      addMark(s, d.x, d.y, 'marker');
+      if(d.altX !== undefined) addMark(s, d.altX, d.altY, 'marker');
+    }
+    const pop = document.createElement('div');
+    pop.className = 'score-pop'; pop.textContent = '+' + pts;
+    pop.style.left = (x / W * 100) + '%'; pop.style.top = (y / H * 100) + '%';
+    $(side).querySelector('.marks').appendChild(pop);
+    setTimeout(() => pop.remove(), 1050);
+    sndGood();
+    const remain = state.scene.diffs.length - state.found.size;
+    toast(remain > 0
+      ? `<b>Found it!</b> ${esc(cap(d.label))}. ${remain} difference${remain===1?'':'s'} remain${remain===1?'s':''}.`
+      : `<b>Found it!</b> ${esc(cap(d.label))}.`);
+    updateHud();
+    if(remain === 0) winScene();
+    return true;
+  }
+  /* wrong accusation */
+  state.mistakes++; state.streak = 0; state.combo = 1;
+  state.timeLeft = Math.max(0, state.timeLeft - 5);
+  const w = addMark(side, x, y, 'wrong');
+  setTimeout(() => w.remove(), 700);
+  sndBad();
+  toast(state.mistakes >= 5
+    ? 'Too many false accusations — the gallery throws you out!'
+    : `That detail is honest. <b>−5 seconds</b>, ${5-state.mistakes} mistake${5-state.mistakes===1?'':'s'} left.`);
+  updateHud();
+  if(state.mistakes >= 5) loseScene('Five false accusations. The forger slips away… this time.');
+  else if(state.timeLeft <= 0) loseScene('The gallery lights go out with differences still hiding.');
+  return false;
+}
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+function winScene(){
+  state.over = true; state.playing = false;
+  const bonus = Math.round(state.timeLeft) * 5;
+  state.score += bonus; state.sceneScore += bonus;
+  const stars = state.mistakes === 0 && state.hints === 3 ? 3 : state.mistakes <= 2 ? 2 : 1;
+  state.stars[state.sceneIdx] = Math.max(state.stars[state.sceneIdx], stars);
+  try{ localStorage.setItem('counterfeit-coast-stars', JSON.stringify(state.stars)); }catch(e){}
+  sndWin(); updateHud(); buildTabs();
+  const last = state.sceneIdx === SCENES.length - 1;
+  $('ovTitle').textContent = last ? '🏆 The whole coast, authenticated!' : 'Case closed!';
+  $('ovStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+  $('ovText').innerHTML = `Every forgery in <b>${esc(state.scene.name)}</b> exposed with ${fmtTime(state.timeLeft)} to spare.<br>`
+    + `Time bonus <b>+${bonus}</b> · Scene score <b>${state.sceneScore}</b> · Total <b>${state.score}</b>`
+    + (last ? '<br>The Counterfeit Coast is honest again. Play any scene to chase three stars.' : '');
+  $('ovNext').textContent = last ? '↺ Back to scene 1' : 'Next scene →';
+  $('overlay').classList.add('show');
+}
+function loseScene(why){
+  state.over = true; state.playing = false;
+  beep(220,.4,'triangle',.08); beep(165,.55,'triangle',.08,.18);
+  /* reveal what was missed, so losing teaches */
+  for(const d of state.scene.diffs){
+    if(state.found.has(d.id)) continue;
+    for(const s of ['left','right']){
+      const m = addMark(s, d.x, d.y, 'hintring');
+      m.style.width = m.style.height = '92px'; m.style.margin = '-46px 0 0 -46px';
+    }
+  }
+  $('ovTitle').textContent = 'The forgery survives…';
+  $('ovStars').textContent = '☆☆☆';
+  $('ovText').innerHTML = `${esc(why)}<br>The dashed rings show what you missed — ${state.found.size} of ${state.scene.diffs.length} found.`;
+  $('ovNext').textContent = '↺ Try this scene again';
+  $('overlay').classList.add('show');
+  updateHud();
+}
+
+function useHint(){
+  if(!state.playing || state.paused || state.over || state.hints <= 0) return;
+  const rest = state.scene.diffs.filter(d => !state.found.has(d.id));
+  if(!rest.length) return;
+  const d = rest[Math.floor(Math.random() * rest.length)];
+  state.hints--; state.score = Math.max(0, state.score - 50);
+  for(const s of ['left','right']){
+    const m = addMark(s, d.x, d.y, 'hintring');
+    setTimeout(() => m.remove(), 2600);
+  }
+  const where = (d.y < H/3 ? 'upper' : d.y > 2*H/3 ? 'lower' : 'middle')
+    + ' ' + (d.x < W/3 ? 'left' : d.x > 2*W/3 ? 'right' : 'centre');
+  toast(`🔍 Hint (−50): something is wrong in the <b>${where}</b> of the painting…`);
+  beep(1175,.15,'sine',.07);
+  updateHud();
+}
+
+/* blink-compare: flash the original over the suspect copy */
+function setBlink(on){
+  if(on === state.blinkOn || !state.scene) return;
+  state.blinkOn = on;
+  const art = $('right').querySelector('.art');
+  if(on){
+    let showLeft = true;
+    art.innerHTML = renderScene(state.scene, 'left');
+    state.blinkTimer = setInterval(() => {
+      showLeft = !showLeft;
+      art.innerHTML = renderScene(state.scene, showLeft ? 'left' : 'right');
+    }, 420);
+    toast('👁 Blink-compare: whatever <b>flickers</b> is forged. Release to stop.');
+  }else{
+    clearInterval(state.blinkTimer); state.blinkTimer = null;
+    art.innerHTML = renderScene(state.scene, 'right');
+  }
+}
+
+function togglePause(){
+  if(state.over || !state.scene) return;
+  state.paused = !state.paused;
+  $('pauseBtn').textContent = state.paused ? '▶ Resume (P)' : '⏸ Pause (P)';
+  toast(state.paused ? '⏸ Paused. The forger waits, politely.' : 'Back to the hunt!');
+}
+
+/* ---------------- input ---------------- */
+for(const side of ['left','right']){
+  $(side).addEventListener('click', ev => {
+    const r = $(side).getBoundingClientRect();
+    guess((ev.clientX - r.left) / r.width * W, (ev.clientY - r.top) / r.height * H, side);
+  });
+  $(side).addEventListener('keydown', ev => {
+    const c = state.cross[side], step = ev.shiftKey ? 42 : 16;
+    let used = true;
+    if(ev.key === 'ArrowLeft') c.x = Math.max(0, c.x - step);
+    else if(ev.key === 'ArrowRight') c.x = Math.min(W, c.x + step);
+    else if(ev.key === 'ArrowUp') c.y = Math.max(0, c.y - step);
+    else if(ev.key === 'ArrowDown') c.y = Math.min(H, c.y + step);
+    else if(ev.key === 'Enter' || ev.key === ' ') guess(c.x, c.y, side);
+    else used = false;
+    if(used){
+      ev.preventDefault();
+      const ch = $(side).querySelector('.crosshair');
+      ch.style.display = 'block';
+      ch.style.left = (c.x / W * 100) + '%';
+      ch.style.top = (c.y / H * 100) + '%';
+    }
+  });
+}
+document.addEventListener('keydown', ev => {
+  if(ev.repeat && ev.key.toLowerCase() !== 'b') return;
+  const k = ev.key.toLowerCase();
+  if(k === 'h') useHint();
+  else if(k === 'p') togglePause();
+  else if(k === 'b') setBlink(true);
+});
+document.addEventListener('keyup', ev => { if(ev.key.toLowerCase() === 'b') setBlink(false); });
+$('hintBtn').addEventListener('click', useHint);
+$('pauseBtn').addEventListener('click', togglePause);
+$('restartBtn').addEventListener('click', () => { state.score -= state.sceneScore; startScene(state.sceneIdx, false); });
+$('soundBtn').addEventListener('click', () => {
+  state.sound = !state.sound;
+  $('soundBtn').textContent = state.sound ? '🔊 Sound on' : '🔇 Sound off';
+});
+const blinkBtn = $('blinkBtn');
+blinkBtn.addEventListener('pointerdown', e => { e.preventDefault(); setBlink(true); });
+['pointerup','pointerleave','pointercancel'].forEach(t => blinkBtn.addEventListener(t, () => setBlink(false)));
+$('ovRetry').addEventListener('click', () => { state.score -= state.sceneScore; startScene(state.sceneIdx, false); });
+$('ovNext').addEventListener('click', () => {
+  if(state.over && state.found.size < state.scene.diffs.length){
+    state.score -= state.sceneScore; startScene(state.sceneIdx, false);
+  }else{
+    startScene((state.sceneIdx + 1) % SCENES.length, false);
+  }
+});
+
+/* timer */
+let lastTick = Date.now();
+setInterval(() => {
+  const now = Date.now(), dt = (now - lastTick) / 1000; lastTick = now;
+  if(state.playing && !state.paused && !state.over && !SHOT){
+    state.timeLeft -= dt;
+    if(state.timeLeft <= 0){
+      state.timeLeft = 0; updateHud();
+      loseScene('The gallery lights go out with differences still hiding.');
+    }else updateHud();
+  }
+}, 200);
+
+/* ---------------- boot / screenshot & self-test modes ---------------- */
+const SHOT_SCENES = {harbor:0, market:1, alpine:2, reef:3, play:0, battle:1, win:3};
+startScene(SHOT && SHOT_SCENES[SHOT] !== undefined ? SHOT_SCENES[SHOT] : 0, true);
+if(SHOT){
+  /* a real mid-game moment for screenshots: some found (ringed on both
+     paintings), several still hiding, counter showing what remains */
+  state.sound = false;
+  const picks = [0, 2, 4];
+  picks.forEach(i => { const d = state.scene.diffs[i];
+    state.found.add(d.id);
+    for(const s of ['left','right']){
+      addMark(s, d.x, d.y, 'marker');
+      if(d.altX !== undefined) addMark(s, d.altX, d.altY, 'marker');
+    }
+  });
+  state.score = 1250; state.sceneScore = 1250; state.combo = 3; state.streak = 4;
+  state.timeLeft = Math.round(state.scene.time * 0.62);
+  toast(`<b>Found it!</b> ${state.scene.diffs.length - state.found.size} differences remain — keep hunting.`);
+  updateHud();
+}
+if(params.get('selftest')){
+  state.sound = false;
+  const results = [];
+  SCENES.forEach((fn, i) => {
+    startScene(i, true); state.sound = false;
+    const sc = state.scene;
+    /* a point far from every difference must miss */
+    let miss = null;
+    outer: for(let x=20;x<W;x+=40) for(let y=20;y<H;y+=40){
+      if(sc.diffs.every(d => Math.hypot(x-d.x,y-d.y) > d.r+6 &&
+          (d.altX===undefined || Math.hypot(x-d.altX,y-d.altY) > d.r+6))){ miss=[x,y]; break outer; }
+    }
+    const missOk = miss && guess(miss[0], miss[1], 'left') === false && state.mistakes === 1;
+    let hits = 0;
+    for(const d of sc.diffs) if(guess(d.x, d.y, 'right')) hits++;
+    results.push(`${sc.name}: diffs=${sc.diffs.length} hits=${hits} missOk=${missOk} won=${state.over && state.found.size===sc.diffs.length}`);
+  });
+  const pass = results.every(r => r.includes('hits=7') && r.includes('missOk=true') && r.includes('won=true'));
+  $('selftest').textContent = (pass ? 'SELFTEST PASS ' : 'SELFTEST FAIL ') + results.join(' | ');
+  document.title = pass ? 'SELFTEST PASS' : 'SELFTEST FAIL';
+  startScene(0, true);
+}
+window.__counterfeitCoast = {state, guess, startScene, SCENES, renderScene};
+</script>
+</body>
+</html>
