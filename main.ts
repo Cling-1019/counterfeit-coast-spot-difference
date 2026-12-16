@@ -1,22 +1,23 @@
-// The Counterfeit Coast entrypoint: ship the static spot-the-difference
-// game, its screenshots and a judge dossier. Node standard library only,
-// plus the vendored make.fun dossier builder in vendor/ (copied from the
-// competition kit unchanged).
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
+// Entry point for the make.fun bounty build.
+//
+// Copies game/ and screenshots/ into the output directory
+// (MAKEFUN_OUTPUT_DIR, default /output), builds the submission dossier
+// with the vendored makefun-game library, and writes dossier.json
+// alongside them. Any failure prints the reason and exits non-zero.
 
-const root = fileURLToPath(new URL('.', import.meta.url));
-const dest = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+import { cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  buildDossier,
+  DossierError,
+  type DossierCaps,
+} from "./vendor/makefun-game.ts";
 
-mkdirSync(dest, { recursive: true });
-cpSync(join(root, 'game'), join(dest, 'game'), { recursive: true });
-if (existsSync(join(root, 'screenshots'))) {
-  cpSync(join(root, 'screenshots'), join(dest, 'screenshots'), { recursive: true });
-}
+const rootDir = dirname(fileURLToPath(import.meta.url));
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
 
-const limits: DossierCaps = {
+const caps: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
   game_max_files: 993,
@@ -24,15 +25,29 @@ const limits: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 
+function main(): void {
+  mkdirSync(outputDir, { recursive: true });
+
+  for (const dir of ["game", "screenshots"]) {
+    cpSync(join(rootDir, dir), join(outputDir, dir), { recursive: true });
+    console.log(`copied ${dir}/ -> ${join(outputDir, dir)}`);
+  }
+
+  const dossier = buildDossier(rootDir, caps);
+  const dossierPath = join(outputDir, "dossier.json");
+  writeFileSync(dossierPath, dossier);
+  console.log(`wrote ${dossierPath} (${dossier.byteLength} bytes)`);
+}
+
 try {
-  const dossier = buildDossier(dest, limits);
-  writeFileSync(join(dest, 'dossier.json'), dossier);
-  console.log('The Counterfeit Coast: dossier ready in', dest);
+  main();
 } catch (err) {
   if (err instanceof DossierError) {
-    console.error('dossier refused:', err.message);
-    process.exitCode = 1;
+    console.error(`dossier error: ${err.message}`);
+  } else if (err instanceof Error) {
+    console.error(`build failed: ${err.message}`);
   } else {
-    throw err;
+    console.error(`build failed: ${String(err)}`);
   }
+  process.exit(1);
 }
